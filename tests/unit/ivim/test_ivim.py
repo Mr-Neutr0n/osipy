@@ -227,3 +227,46 @@ class TestIVIMFitParams:
         )
         assert params.method == FittingMethod.FULL
         assert params.b_threshold == 150.0
+
+
+class TestIVIMQualityAndSwap:
+    """Tests for IVIM post-processing quality mask and D*/D swap."""
+
+    def test_quality_mask_evaluated_after_swap(self) -> None:
+        """Swapped voxels should remain valid when post-swap values are in range."""
+        from osipy.common.parameter_map import ParameterMap
+        from osipy.ivim.fitting.estimators import _apply_ivim_quality_and_swap
+
+        d_map = ParameterMap(
+            name="D",
+            symbol="D",
+            units="mm^2/s",
+            values=np.array([[[2e-3]]]),
+            affine=np.eye(4),
+            quality_mask=np.ones((1, 1, 1), dtype=bool),
+        )
+        ds_map = ParameterMap(
+            name="D*",
+            symbol="D*",
+            units="mm^2/s",
+            values=np.array([[[1e-3]]]),
+            affine=np.eye(4),
+            quality_mask=np.ones((1, 1, 1), dtype=bool),
+        )
+        f_map = ParameterMap(
+            name="f",
+            symbol="f",
+            units="",
+            values=np.array([[[0.15]]]),
+            affine=np.eye(4),
+            quality_mask=np.ones((1, 1, 1), dtype=bool),
+        )
+
+        param_maps = {"D": d_map, "D*": ds_map, "f": f_map}
+        _apply_ivim_quality_and_swap(param_maps)
+
+        assert d_map.values[0, 0, 0] == pytest.approx(1e-3)
+        assert ds_map.values[0, 0, 0] == pytest.approx(2e-3)
+        assert d_map.quality_mask[0, 0, 0]
+        assert ds_map.quality_mask[0, 0, 0]
+        assert f_map.quality_mask[0, 0, 0]
